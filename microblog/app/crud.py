@@ -23,3 +23,14 @@ async def create_post(db: AsyncSession, user_id: int, post: schemas.PostCreate):
 async def get_posts(db: AsyncSession):
     result = await db.execute(select(models.Post))
     return result.scalars().all()
+
+async def delete_post(db: AsyncSession, post_id: int, user_id: int):
+    result = await db.execute(
+        select(models.Post).where(models.Post.id == post_id, models.Post.owner_id == user_id)
+    )
+    post = result.scalars().first()
+    if post:
+        await db.delete(post)
+        await db.commit()
+        return True
+    return False

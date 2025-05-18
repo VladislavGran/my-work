@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app import models, schemas, crud
 from app.database import engine, Base, SessionLocal
@@ -28,3 +28,10 @@ async def create_post(user_id: int, post: schemas.PostCreate, db: AsyncSession =
 @app.get("/posts/", response_model=list[schemas.PostOut])
 async def read_posts(db: AsyncSession = Depends(get_db)):
     return await crud.get_posts(db)
+
+@app.delete("/users/{user_id}/posts/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_post(user_id: int, post_id: int, db: AsyncSession = Depends(get_db)):
+    deleted = await crud.delete_post(db, post_id, user_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Post not found or not authorized")
+    return
