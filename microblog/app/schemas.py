@@ -1,12 +1,16 @@
 from pydantic import BaseModel
+from typing import List, Optional
 
-class PostCreate(BaseModel):
+class TweetCreate(BaseModel):
+    tweet_data: str
+    tweet_media_ids: Optional[List[int]] = []
+
+class TweetOut(BaseModel):
+    id: int
     title: str
     content: str
-    image_url: str | None = None
+    image_url: Optional[str] = None
 
-class PostOut(PostCreate):
-    id: int
     class Config:
         orm_mode = True
 
@@ -16,5 +20,10 @@ class UserCreate(BaseModel):
 class UserOut(BaseModel):
     id: int
     username: str
+
     class Config:
         orm_mode = True
+
+class FeedResponse(BaseModel):
+    result: bool
+    feed: List[TweetOut]

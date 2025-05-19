@@ -1,10 +1,6 @@
-from sqlalchemy import Column, Integer, String, Text, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, ForeignKey, Table
 from sqlalchemy.orm import relationship
 from .database import Base
-from sqlalchemy import Table
-
-
-
 
 likes = Table(
     "likes",
@@ -13,14 +9,12 @@ likes = Table(
     Column("post_id", Integer, ForeignKey("posts.id"), primary_key=True)
 )
 
-
 follows = Table(
     "follows",
     Base.metadata,
     Column("follower_id", Integer, ForeignKey("users.id"), primary_key=True),
-    Column("followed_id", Integer, ForeignKey("users.id"), primary_key=True),
+    Column("followed_id", Integer, ForeignKey("users.id"), primary_key=True)
 )
-
 
 class User(Base):
     __tablename__ = "users"
@@ -36,7 +30,6 @@ class User(Base):
     )
     liked_posts = relationship("Post", secondary=likes, back_populates="liked_by")
 
-
 class Post(Base):
     __tablename__ = "posts"
     id = Column(Integer, primary_key=True, index=True)
@@ -46,4 +39,3 @@ class Post(Base):
     owner_id = Column(Integer, ForeignKey("users.id"))
     owner = relationship("User", back_populates="posts")
     liked_by = relationship("User", secondary=likes, back_populates="liked_posts")
-

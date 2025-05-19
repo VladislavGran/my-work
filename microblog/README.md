@@ -17,9 +17,7 @@
 ###  Запуск с Docker:
 
 ```
-docker-compose down -v
-docker-compose build --no-cache
-docker-compose up
+docker compose up
 ```
 
 Открой в браузере:

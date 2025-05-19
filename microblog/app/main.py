@@ -1,5 +1,6 @@
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, Header, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.responses import JSONResponse
 from app import models, schemas, crud
 from app.database import engine, Base, SessionLocal
 
@@ -14,62 +15,85 @@ async def get_db():
     async with SessionLocal() as session:
         yield session
 
-@app.post("/users/", response_model=schemas.UserOut)
+def get_current_user_id(api_key: str = Header(...)):
+    return int(api_key)
+
+@app.post("/api/users", response_model=schemas.UserOut)
 async def create_user(user: schemas.UserCreate, db: AsyncSession = Depends(get_db)):
     return await crud.create_user(db, user)
 
-@app.post("/users/{user_id}/posts/", response_model=schemas.PostOut)
-async def create_post(user_id: int, post: schemas.PostCreate, db: AsyncSession = Depends(get_db)):
-    db_user = await crud.get_user(db, user_id)
-    if not db_user:
-        raise HTTPException(status_code=404, detail="User not found")
-    return await crud.create_post(db, user_id, post)
+@app.post("/api/tweets")
+async def create_tweet(
+    payload: schemas.TweetCreate,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(get_current_user_id)
+):
+    tweet = await crud.create_tweet(db, user_id, payload)
+    return {"result": True, "tweet_id": tweet.id}
 
-@app.get("/posts/", response_model=list[schemas.PostOut])
-async def read_posts(db: AsyncSession = Depends(get_db)):
-    return await crud.get_posts(db)
+@app.delete("/api/tweets/{tweet_id}")
+async def delete_tweet(
+    tweet_id: int,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(get_current_user_id)
+):
+    success = await crud.delete_tweet(db, tweet_id, user_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Tweet not found or unauthorized")
+    return {"result": True}
 
-@app.delete("/users/{user_id}/posts/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_post(user_id: int, post_id: int, db: AsyncSession = Depends(get_db)):
-    deleted = await crud.delete_post(db, post_id, user_id)
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Post not found or not authorized")
-    return
-
-
-@app.post("/users/{user_id}/follow/{target_id}")
-async def follow(user_id: int, target_id: int, db: AsyncSession = Depends(get_db)):
+@app.post("/api/follow/{target_id}")
+async def follow_user(
+    target_id: int,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(get_current_user_id)
+):
     success = await crud.follow_user(db, user_id, target_id)
     if not success:
-        raise HTTPException(status_code=400, detail="Cannot follow this user")
-    return {"detail": "Followed successfully"}
+        raise HTTPException(status_code=400, detail="Cannot follow user")
+    return {"result": True}
 
-@app.delete("/users/{user_id}/unfollow/{target_id}")
-async def unfollow(user_id: int, target_id: int, db: AsyncSession = Depends(get_db)):
+@app.post("/api/unfollow/{target_id}")
+async def unfollow_user(
+    target_id: int,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(get_current_user_id)
+):
     success = await crud.unfollow_user(db, user_id, target_id)
     if not success:
-        raise HTTPException(status_code=400, detail="Cannot unfollow this user")
-    return {"detail": "Unfollowed successfully"}
+        raise HTTPException(status_code=400, detail="Cannot unfollow user")
+    return {"result": True}
 
-
-@app.post("/posts/{post_id}/like/{user_id}")
-async def like_post(post_id: int, user_id: int, db: AsyncSession = Depends(get_db)):
-    success = await crud.like_post(db, user_id, post_id)
+@app.post("/api/like/{tweet_id}")
+async def like_post(
+    tweet_id: int,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(get_current_user_id)
+):
+    success = await crud.like_post(db, user_id, tweet_id)
     if not success:
-        raise HTTPException(status_code=400, detail="Cannot like this post")
-    return {"detail": "Post liked"}
+        raise HTTPException(status_code=400, detail="Cannot like post")
+    return {"result": True}
 
-@app.delete("/posts/{post_id}/unlike/{user_id}")
-async def unlike_post(post_id: int, user_id: int, db: AsyncSession = Depends(get_db)):
-    success = await crud.unlike_post(db, user_id, post_id)
+@app.post("/api/unlike/{tweet_id}")
+async def unlike_post(
+    tweet_id: int,
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(get_current_user_id)
+):
+    success = await crud.unlike_post(db, user_id, tweet_id)
     if not success:
-        raise HTTPException(status_code=400, detail="Cannot unlike this post")
-    return {"detail": "Post unliked"}
+        raise HTTPException(status_code=400, detail="Cannot unlike post")
+    return {"result": True}
 
+@app.get("/api/feed", response_model=schemas.FeedResponse)
+async def get_feed(
+    db: AsyncSession = Depends(get_db),
+    user_id: int = Depends(get_current_user_id)
+):
+    feed = await crud.get_following_feed(db, user_id)
+    return {"result": True, "feed": feed}
 
-
-
-
-@app.get("/feed/{user_id}", response_model=list[schemas.PostOut])
-async def get_feed(user_id: int, db: AsyncSession = Depends(get_db)):
-    return await crud.get_following_feed(db, user_id)
+@app.post("/api/media")
+async def upload_media(file: UploadFile = File(...)):
+    return {"result": True, "media_id": 1}
