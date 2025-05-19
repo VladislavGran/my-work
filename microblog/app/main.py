@@ -35,3 +35,41 @@ async def delete_post(user_id: int, post_id: int, db: AsyncSession = Depends(get
     if not deleted:
         raise HTTPException(status_code=404, detail="Post not found or not authorized")
     return
+
+
+@app.post("/users/{user_id}/follow/{target_id}")
+async def follow(user_id: int, target_id: int, db: AsyncSession = Depends(get_db)):
+    success = await crud.follow_user(db, user_id, target_id)
+    if not success:
+        raise HTTPException(status_code=400, detail="Cannot follow this user")
+    return {"detail": "Followed successfully"}
+
+@app.delete("/users/{user_id}/unfollow/{target_id}")
+async def unfollow(user_id: int, target_id: int, db: AsyncSession = Depends(get_db)):
+    success = await crud.unfollow_user(db, user_id, target_id)
+    if not success:
+        raise HTTPException(status_code=400, detail="Cannot unfollow this user")
+    return {"detail": "Unfollowed successfully"}
+
+
+@app.post("/posts/{post_id}/like/{user_id}")
+async def like_post(post_id: int, user_id: int, db: AsyncSession = Depends(get_db)):
+    success = await crud.like_post(db, user_id, post_id)
+    if not success:
+        raise HTTPException(status_code=400, detail="Cannot like this post")
+    return {"detail": "Post liked"}
+
+@app.delete("/posts/{post_id}/unlike/{user_id}")
+async def unlike_post(post_id: int, user_id: int, db: AsyncSession = Depends(get_db)):
+    success = await crud.unlike_post(db, user_id, post_id)
+    if not success:
+        raise HTTPException(status_code=400, detail="Cannot unlike this post")
+    return {"detail": "Post unliked"}
+
+
+
+
+
+@app.get("/feed/{user_id}", response_model=list[schemas.PostOut])
+async def get_feed(user_id: int, db: AsyncSession = Depends(get_db)):
+    return await crud.get_following_feed(db, user_id)
