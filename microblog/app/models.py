@@ -1,3 +1,4 @@
+#models.py
 from sqlalchemy import Column, Integer, String, Text, ForeignKey, Table
 from sqlalchemy.orm import relationship
 from .database import Base
