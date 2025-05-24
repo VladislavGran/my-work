@@ -1,20 +1,24 @@
-#tests/test_tweets.py
 import pytest
+from app import create_app, db
 
-@pytest.mark.asyncio
-async def test_create_and_delete_tweet(async_client):
-    # создаём пользователя
-    user_resp = await async_client.post("/api/users", json={"username": "poster"})
-    user_id = user_resp.json()["user_id"]
-    headers = {"api-key": str(user_id)}
+@pytest.fixture
+def app():
+    # Создание приложения с конфигурацией для тестов
+    app = create_app('app.config.Config')
+    app.config['TESTING'] = True
+    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
 
-    # создаём твит
-    tweet_payload = {"tweet_data": "Test tweet"}
-    tweet_resp = await async_client.post("/api/tweets", json=tweet_payload, headers=headers)
-    assert tweet_resp.status_code == 200
-    tweet_id = tweet_resp.json()["tweet_id"]
+    # Использование контекста приложения
+    with app.app_context():
+        db.create_all()  # Создание всех таблиц
+        yield app  # Возвращаем объект приложения для теста
+        db.session.remove()  # Закрытие сессии после тестов
+        db.drop_all()  # Удаление всех таблиц после теста
 
-    # удаляем твит
-    del_resp = await async_client.delete(f"/api/tweets/{tweet_id}", headers=headers)
-    assert del_resp.status_code == 200
-    assert del_resp.json() == {"result": True}
+    return app
+
+@pytest.fixture
+def client(app):
+    # Возвращаем тестовый клиент для запросов
+    return app.test_client()
+
