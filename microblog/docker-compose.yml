@@ -3,21 +3,23 @@ version: '3.7'
 services:
   app:
     build: .
-    ports:
-      - "5000:5000"
-    environment:
-      - FLASK_ENV=development
-      - DATABASE_URL=postgresql://user:password@db:5432/twitter_clone
+    command: ["./wait-for-it.sh", "db:5432", "--", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5000"]
     volumes:
       - .:/app
+    expose:
+      - "5000"
     depends_on:
       - db
 
-  db:
-    image: postgres:13
-    environment:
-      - POSTGRES_USER=user
-      - POSTGRES_PASSWORD=password
-      - POSTGRES_DB=twitter_clone
+  nginx:
+    image: nginx:stable-alpine
     ports:
-      - "5432:5432"
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./static:/app/static:ro
+    depends_on:
+      - web
+
+volumes:
+  pgdata:

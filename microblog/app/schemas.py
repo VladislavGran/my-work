@@ -1,5 +1,6 @@
-from app import ma
-from app.models import Tweet, Media, User
+#schemas.py
+from pydantic import BaseModel
+from typing import List, Optional
 
 class TweetSchema(ma.SQLAlchemyAutoSchema):
     class Meta:
