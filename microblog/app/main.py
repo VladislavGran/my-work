@@ -33,8 +33,8 @@ async def startup() -> None:
     async with SessionLocal() as db:
         # Проверка и создание тестовых пользователей
         for api_key, username in [("1", "user1"), ("test", "testuser")]:
-            user_exists = await db.execute(select(models.User).where(models.User.api_key == api_key))
-            if not user_exists.scalars().first():
+            result = await db.execute(select(models.User).where(models.User.api_key == api_key))
+            if not result.scalars().first():
                 logger.info(f"Создание тестового пользователя с api_key: {api_key}")
                 await crud.create_user(db, schemas.UserCreate(username=username, api_key=api_key))
             else:
@@ -46,7 +46,8 @@ async def get_db() -> AsyncSession:
         yield session
 
 async def get_current_user_id(api_key: str = Header(...), db: AsyncSession = Depends(get_db)) -> int:
-    """Получает ID пользователя из api-key с проверкой в базе данных."""
+    """Получает ID пользователя из api-key с проверкой в базе данных.
+    Требуется заголовок api-key для всех эндпоинтов."""
     result = await db.execute(select(models.User).where(models.User.api_key == api_key))
     user = result.scalars().first()
     if not user:
@@ -57,6 +58,7 @@ async def get_current_user_id(api_key: str = Header(...), db: AsyncSession = Dep
 @app.exception_handler(HTTPException)
 async def custom_http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
     """Обрабатывает HTTP-ошибки в формате ТЗ."""
+    logger.error(f"HTTP Error: {exc.detail}")
     return JSONResponse(
         status_code=exc.status_code,
         content={"result": False, "error_type": exc.__class__.__name__, "error_message": exc.detail}
@@ -65,6 +67,7 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException) ->
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Обрабатывает ошибки валидации в формате ТЗ."""
+    logger.error(f"Validation Error: {str(exc)}")
     return JSONResponse(
         status_code=422,
         content={"result": False, "error_type": "ValidationError", "error_message": str(exc)}

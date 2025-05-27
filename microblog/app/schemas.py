@@ -11,7 +11,7 @@ class UserOut(BaseModel):
     api_key: str
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class TweetCreate(BaseModel):
     tweet_data: str
@@ -23,6 +23,9 @@ class TweetOut(BaseModel):
     attachments: List[str]
     author: dict  # {"id": int, "name": str}
     likes: List[dict]  # [{"user_id": int, "name": str}]
+
+    class Config:
+        from_attributes = True
 
 class FeedResponse(BaseModel):
     result: bool
