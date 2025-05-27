@@ -1,88 +1,58 @@
-Это простое приложение на FastAPI с использованием PostgreSQL и Docker. Реализована базовая функциональность микроблога:
+Microblog Service
+Описание проекта
+Это бэкенд для корпоративного сервиса микроблогов, аналогичного Twitter. Сервис позволяет пользователям создавать и удалять твиты, подписываться на других пользователей, ставить и убирать лайки, загружать медиафайлы и просматривать ленту твитов. Приложение разработано с использованием FastAPI, PostgreSQL и SQLAlchemy, развертывается через Docker Compose и предоставляет документацию API через Swagger.
+Требования
 
-- Создание пользователей
-- Добавление постов пользователями
-- Получение всех постов
+Docker и Docker Compose
+Python 3.11 (для локального запуска без Docker)
+PostgreSQL (если не используется Docker)
 
----
+Установка и запуск
 
-##  Запуск проекта
+Клонируйте репозиторий:git clone <repository-url>
+cd microblog
 
-###  Необходимые зависимости:
 
-- Docker
-- Docker Compose
-- Python (для локальной работы вне Docker)
+Создайте файл .env (пример уже есть в проекте):DATABASE_URL=postgresql://user:password@db:5432/microblog
 
-###  Запуск с Docker:
 
-```
-docker compose up
-```
+Запустите приложение с помощью Docker Compose:docker-compose up -d
 
-Открой в браузере:
 
-```
-http://localhost:5000/docs
-```
+Откройте браузер и перейдите по адресу http://localhost для доступа к фронтенду или http://localhost/docs для Swagger-документации.
 
----
+Использование API
+API принимает заголовок api-key для аутентификации. Пример запроса для создания твита:
+curl -X POST "http://localhost/api/tweets" \
+  -H "api-key: 1" \
+  -H "Content-Type: application/json" \
+  -d '{"tweet_data": "Hello, world!", "tweet_media_ids": []}'
 
-##  API эндпоинты
+Основные эндпоинты
 
-| Метод   | URL                                 | Описание                      |
-|---------|-------------------------------------|-------------------------------|
-| `POST`  | `/users/`                           | Создать пользователя          |
-| `POST`  | `/users/{user_id}/posts/`           | Создать пост для пользователя |
-| `GET`   | `/posts/`                           | Получить список всех постов   |
-| `DELETE` | `/users/{user_id}/posts/{posts_id}` | Удалить пост                  |
+POST /api/users: Создание пользователя.
+POST /api/tweets: Создание твита.
+DELETE /api/tweets/{id}: Удаление твита.
+POST /api/users/{id}/follow: Подписка на пользователя.
+DELETE /api/users/{id}/follow: Отписка от пользователя.
+POST /api/tweets/{id}/likes: Лайк твита.
+DELETE /api/tweets/{id}/likes: Снятие лайка.
+GET /api/tweets: Получение ленты твитов.
+POST /api/medias: Загрузка медиафайла.
+GET /api/users/me: Получение профиля пользователя.
 
-Пример тела запроса для создания пользователя:
+Полная документация доступна по адресу /docs.
+Тестирование
+Для запуска юнит-тестов:
+pip install -r requirements.txt
+pytest tests/
 
-```json
-{
-  "username": "vlad"
-}
-```
+Для проверки покрытия кода тестами:
+coverage run -m pytest
+coverage report
 
-Пример тела запроса для создания поста:
+Разработка
 
-```json
-{
-  "title": "Мой первый пост",
-  "content": "Текст поста"
-}
-```
+Используйте mypy для проверки статической типизации: mypy app/.
+Используйте flake8 для проверки стиля кода: flake8 app/.
 
----
-
-##  Стек технологий
-
-- Python 3.11
-- FastAPI
-- SQLAlchemy (async)
-- PostgreSQL
-- Docker / Docker Compose
-- Uvicorn
-
----
-
-##  Структура проекта
-
-```
-microblog/
-├── app/
-│   ├── __init__.py
-│   ├── main.py
-│   ├── models.py
-│   ├── schemas.py
-│   ├── database.py
-│   └── crud.py
-├── Dockerfile
-├── docker-compose.yml
-├── requirements.txt
-├── wait-for-it.sh
-└── README.md
-```
-
----

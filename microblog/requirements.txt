@@ -9,3 +9,6 @@ pytest
 httpx
 pytest-asyncio
 jinja2
+mypy
+flake8
+coverage

@@ -1,6 +1,17 @@
-#schemas.py
 from pydantic import BaseModel
 from typing import List, Optional
+
+class UserCreate(BaseModel):
+    username: str
+    api_key: str
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    api_key: str
+
+    class Config:
+        orm_mode = True
 
 class TweetCreate(BaseModel):
     tweet_data: str
@@ -8,23 +19,32 @@ class TweetCreate(BaseModel):
 
 class TweetOut(BaseModel):
     id: int
-    title: str
     content: str
-    image_url: Optional[str] = None
-
-    class Config:
-        orm_mode = True
-
-class UserCreate(BaseModel):
-    username: str
-
-class UserOut(BaseModel):
-    id: int
-    username: str
-
-    class Config:
-        orm_mode = True
+    attachments: List[str]
+    author: dict  # {"id": int, "name": str}
+    likes: List[dict]  # [{"user_id": int, "name": str}]
 
 class FeedResponse(BaseModel):
     result: bool
-    feed: List[TweetOut]
+    tweets: List[TweetOut]
+
+class MediaResponse(BaseModel):
+    result: bool
+    media_id: int
+
+class StatusResponse(BaseModel):
+    result: bool
+
+class UserProfile(BaseModel):
+    id: int
+    name: str
+    followers: List[dict]  # [{"id": int, "name": str}]
+    following: List[dict]  # [{"id": int, "name": str}]
+
+class UserProfileResponse(BaseModel):
+    result: bool
+    user: UserProfile
+
+class TweetResponse(BaseModel):
+    result: bool
+    tweet_id: int
