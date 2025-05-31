@@ -1,3 +1,4 @@
+#app/main.py
 import logging
 from fastapi import FastAPI, Depends, HTTPException, Header, UploadFile, File, Request
 from fastapi.staticfiles import StaticFiles
@@ -45,7 +46,7 @@ async def get_db() -> AsyncSession:
     async with SessionLocal() as session:
         yield session
 
-async def get_current_user_id(api_key: str = Header(...), db: AsyncSession = Depends(get_db)) -> int:
+async def get_current_user_id(api_key: str = Header(..., alias="api-key"), db: AsyncSession = Depends(get_db)) -> int:
     """Получает ID пользователя из api-key с проверкой в базе данных.
     Требуется заголовок api-key для всех эндпоинтов."""
     result = await db.execute(select(models.User).where(models.User.api_key == api_key))

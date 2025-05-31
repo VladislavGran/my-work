@@ -1,3 +1,4 @@
+#app/crud.py
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import joinedload
@@ -13,14 +14,16 @@ async def create_user(db: AsyncSession, user: schemas.UserCreate) -> models.User
 
 async def create_tweet(db: AsyncSession, user_id: int, payload: schemas.TweetCreate) -> models.Post:
     db_post = models.Post(content=payload.tweet_data, owner_id=user_id)
+    db.add(db_post)
+    await db.commit()  # Сначала сохраняем пост, чтобы получить id
+    await db.refresh(db_post)
     if payload.tweet_media_ids:
         result = await db.execute(select(models.Media).where(models.Media.id.in_(payload.tweet_media_ids)))
         media = result.scalars().all()
         for m in media:
             m.post_id = db_post.id
-    db.add(db_post)
-    await db.commit()
-    await db.refresh(db_post)
+        await db.commit()  # Фиксируем изменения post_id
+    await db.refresh(db_post)  # Обновляем пост с учётом связанных медиа
     return db_post
 
 async def delete_tweet(db: AsyncSession, tweet_id: int, user_id: int) -> bool:
@@ -84,27 +87,38 @@ async def unlike_post(db: AsyncSession, user_id: int, post_id: int) -> bool:
     await db.commit()
     return True
 
+
 async def get_following_feed(db: AsyncSession, user_id: int) -> List[dict]:
+    # Получаем подписки пользователя
     result = await db.execute(
         select(models.Follow).where(models.Follow.follower_id == user_id)
     )
     follows = result.scalars().all()
     followed_ids = [f.followed_id for f in follows]
-    if not followed_ids:
-        return []
+
+    # Добавляем ID текущего пользователя в список
+    followed_ids.append(user_id)
+
+    # Получаем твиты
     result = await db.execute(
         select(models.Post)
         .where(models.Post.owner_id.in_(followed_ids))
-        .options(joinedload(models.Post.owner), joinedload(models.Post.likes), joinedload(models.Post.media))
+        .options(
+            joinedload(models.Post.owner),
+            joinedload(models.Post.liked_by),  # Используем liked_by вместо likes
+            joinedload(models.Post.media)
+        )
     )
     tweets = result.unique().scalars().all()
+
+    # Формируем ответ
     return [
         {
             "id": tweet.id,
             "content": tweet.content,
-            "attachments": [m.file_path for m in tweet.media],
+            "attachments": [m.file_path for m in tweet.media] if tweet.media else [],
             "author": {"id": tweet.owner.id, "name": tweet.owner.username},
-            "likes": [{"user_id": like.user_id, "name": (await db.execute(select(models.User).where(models.User.id == like.user_id))).scalars().first().username} for like in tweet.likes]
+            "likes": [{"user_id": user.id, "name": user.username} for user in tweet.liked_by]  # Используем liked_by
         }
         for tweet in tweets
     ]
@@ -113,6 +127,9 @@ async def get_user_profile(db: AsyncSession, user_id: int) -> Optional[models.Us
     result = await db.execute(
         select(models.User)
         .where(models.User.id == user_id)
-        .options(joinedload(models.User.followers), joinedload(models.User.following))
+        .options(
+            joinedload(models.User.followers).joinedload(models.User.following),  # Загружаем подписчиков и подписки
+            joinedload(models.User.following).joinedload(models.User.followers)
+        )
     )
     return result.scalars().first()
