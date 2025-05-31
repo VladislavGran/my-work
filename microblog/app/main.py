@@ -185,10 +185,10 @@ async def get_user_profile(
     db: AsyncSession = Depends(get_db),
     user_id: int = Depends(get_current_user_id)
 ) -> dict:
-    """Возвращает профиль текущего пользователя."""
     user = await crud.get_user_profile(db, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+
     return {
         "result": True,
         "user": {

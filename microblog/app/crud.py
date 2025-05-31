@@ -67,9 +67,10 @@ async def like_post(db: AsyncSession, user_id: int, post_id: int) -> bool:
     post = result.scalars().first()
     if not post:
         return False
-    like = models.Like(user_id=user_id, post_id=post_id)
-    db.add(like)
+
+    stmt = insert(models.likes).values(user_id=user_id, post_id=post_id)
     try:
+        await db.execute(stmt)
         await db.commit()
     except Exception:
         await db.rollback()
@@ -77,15 +78,18 @@ async def like_post(db: AsyncSession, user_id: int, post_id: int) -> bool:
     return True
 
 async def unlike_post(db: AsyncSession, user_id: int, post_id: int) -> bool:
-    result = await db.execute(
-        select(models.Like).where(models.Like.user_id == user_id, models.Like.post_id == post_id)
+    stmt = delete(models.likes).where(
+        models.likes.c.user_id == user_id,
+        models.likes.c.post_id == post_id
     )
-    like = result.scalars().first()
-    if not like:
+    try:
+        await db.execute(stmt)
+        await db.commit()
+    except Exception:
+        await db.rollback()
         return False
-    await db.delete(like)
-    await db.commit()
     return True
+
 
 
 async def get_following_feed(db: AsyncSession, user_id: int) -> List[dict]:
