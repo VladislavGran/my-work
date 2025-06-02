@@ -1,87 +1,140 @@
-#crud.py
+#app/crud.py
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import func, desc
-from . import models, schemas
+from sqlalchemy.sql import insert, delete
+from sqlalchemy.orm import joinedload
+from app import models, schemas
+from typing import List, Optional
 
-async def create_user(db: AsyncSession, user: schemas.UserCreate):
-    db_user = models.User(username=user.username)
+async def create_user(db: AsyncSession, user: schemas.UserCreate) -> models.User:
+    db_user = models.User(username=user.username, api_key=user.api_key)
     db.add(db_user)
     await db.commit()
     await db.refresh(db_user)
     return db_user
 
-async def create_tweet(db: AsyncSession, user_id: int, tweet: schemas.TweetCreate):
-    db_post = models.Post(
-        title=tweet.tweet_data[:100],
-        content=tweet.tweet_data,
-        image_url="https://fake.image/" + str(tweet.tweet_media_ids[0]) if tweet.tweet_media_ids else None,
-        owner_id=user_id
-    )
+async def create_tweet(db: AsyncSession, user_id: int, payload: schemas.TweetCreate) -> models.Post:
+    db_post = models.Post(content=payload.tweet_data, owner_id=user_id)
     db.add(db_post)
-    await db.commit()
+    await db.commit()  # Сначала сохраняем пост, чтобы получить id
     await db.refresh(db_post)
+    if payload.tweet_media_ids:
+        result = await db.execute(select(models.Media).where(models.Media.id.in_(payload.tweet_media_ids)))
+        media = result.scalars().all()
+        for m in media:
+            m.post_id = db_post.id
+        await db.commit()  # Фиксируем изменения post_id
+    await db.refresh(db_post)  # Обновляем пост с учётом связанных медиа
     return db_post
 
-async def delete_tweet(db: AsyncSession, post_id: int, user_id: int):
-    result = await db.execute(
-        select(models.Post).where(models.Post.id == post_id, models.Post.owner_id == user_id)
-    )
-    post = result.scalars().first()
-    if post:
-        await db.delete(post)
+async def delete_tweet(db: AsyncSession, tweet_id: int, user_id: int) -> bool:
+    result = await db.execute(select(models.Post).where(models.Post.id == tweet_id, models.Post.owner_id == user_id))
+    tweet = result.scalars().first()
+    if not tweet:
+        return False
+    await db.delete(tweet)
+    await db.commit()
+    return True
+
+async def follow_user(db: AsyncSession, user_id: int, target_id: int) -> bool:
+    if user_id == target_id:
+        return False
+    result = await db.execute(select(models.User).where(models.User.id == target_id))
+    target = result.scalars().first()
+    if not target:
+        return False
+    follow = models.Follow(follower_id=user_id, followed_id=target_id)
+    db.add(follow)
+    try:
         await db.commit()
-        return True
-    return False
-
-async def follow_user(db: AsyncSession, follower_id: int, followed_id: int):
-    if follower_id == followed_id:
+    except Exception:
+        await db.rollback()
         return False
-    follower = await db.get(models.User, follower_id)
-    followed = await db.get(models.User, followed_id)
-    if not follower or not followed or followed in follower.following:
-        return False
-    follower.following.append(followed)
-    await db.commit()
     return True
 
-async def unfollow_user(db: AsyncSession, follower_id: int, followed_id: int):
-    follower = await db.get(models.User, follower_id)
-    followed = await db.get(models.User, followed_id)
-    if not follower or not followed or followed not in follower.following:
-        return False
-    follower.following.remove(followed)
-    await db.commit()
-    return True
-
-async def like_post(db: AsyncSession, user_id: int, post_id: int):
-    user = await db.get(models.User, user_id)
-    post = await db.get(models.Post, post_id)
-    if not user or not post or post in user.liked_posts:
-        return False
-    user.liked_posts.append(post)
-    await db.commit()
-    return True
-
-async def unlike_post(db: AsyncSession, user_id: int, post_id: int):
-    user = await db.get(models.User, user_id)
-    post = await db.get(models.Post, post_id)
-    if not user or not post or post not in user.liked_posts:
-        return False
-    user.liked_posts.remove(post)
-    await db.commit()
-    return True
-
-async def get_following_feed(db: AsyncSession, user_id: int):
-    user = await db.get(models.User, user_id)
-    if not user or not user.following:
-        return []
-    following_ids = [u.id for u in user.following]
+async def unfollow_user(db: AsyncSession, user_id: int, target_id: int) -> bool:
     result = await db.execute(
-        select(models.Post, func.count(models.likes.c.user_id).label("likes_count"))
-        .join(models.likes, models.Post.id == models.likes.c.post_id, isouter=True)
-        .where(models.Post.owner_id.in_(following_ids))
-        .group_by(models.Post.id)
-        .order_by(desc("likes_count"))
+        select(models.Follow).where(models.Follow.follower_id == user_id, models.Follow.followed_id == target_id)
     )
-    return [post for post, _ in result.all()]
+    follow = result.scalars().first()
+    if not follow:
+        return False
+    await db.delete(follow)
+    await db.commit()
+    return True
+
+async def like_post(db: AsyncSession, user_id: int, post_id: int) -> bool:
+    result = await db.execute(select(models.Post).where(models.Post.id == post_id))
+    post = result.scalars().first()
+    if not post:
+        return False
+
+    stmt = insert(models.likes).values(user_id=user_id, post_id=post_id)
+    try:
+        await db.execute(stmt)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        return False
+    return True
+
+async def unlike_post(db: AsyncSession, user_id: int, post_id: int) -> bool:
+    stmt = delete(models.likes).where(
+        models.likes.c.user_id == user_id,
+        models.likes.c.post_id == post_id
+    )
+    try:
+        await db.execute(stmt)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        return False
+    return True
+
+
+
+async def get_following_feed(db: AsyncSession, user_id: int) -> List[dict]:
+    # Получаем подписки пользователя
+    result = await db.execute(
+        select(models.Follow).where(models.Follow.follower_id == user_id)
+    )
+    follows = result.scalars().all()
+    followed_ids = [f.followed_id for f in follows]
+
+    # Добавляем ID текущего пользователя в список
+    followed_ids.append(user_id)
+
+    # Получаем твиты
+    result = await db.execute(
+        select(models.Post)
+        .where(models.Post.owner_id.in_(followed_ids))
+        .options(
+            joinedload(models.Post.owner),
+            joinedload(models.Post.liked_by),  # Используем liked_by вместо likes
+            joinedload(models.Post.media)
+        )
+    )
+    tweets = result.unique().scalars().all()
+
+    # Формируем ответ
+    return [
+        {
+            "id": tweet.id,
+            "content": tweet.content,
+            "attachments": [m.file_path for m in tweet.media] if tweet.media else [],
+            "author": {"id": tweet.owner.id, "name": tweet.owner.username},
+            "likes": [{"user_id": user.id, "name": user.username} for user in tweet.liked_by]  # Используем liked_by
+        }
+        for tweet in tweets
+    ]
+
+async def get_user_profile(db: AsyncSession, user_id: int) -> Optional[models.User]:
+    result = await db.execute(
+        select(models.User)
+        .where(models.User.id == user_id)
+        .options(
+            joinedload(models.User.followers).joinedload(models.User.following),  # Загружаем подписчиков и подписки
+            joinedload(models.User.following).joinedload(models.User.followers)
+        )
+    )
+    return result.scalars().first()
