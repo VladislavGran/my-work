@@ -1,6 +1,7 @@
 #app/crud.py
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy.sql import insert, delete
 from sqlalchemy.orm import joinedload
 from app import models, schemas
 from typing import List, Optional

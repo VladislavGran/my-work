@@ -1,4 +1,4 @@
-#  FastAPI Microblog
+# Microblog
 
 Микроблог-сервис, реализованный с использованием FastAPI, PostgreSQL и Docker. Пользователи могут публиковать твиты, прикреплять изображения, ставить лайки и подписываться друг на друга.
 
@@ -15,28 +15,19 @@
 - Просмотр профиля текущего пользователя
 - Загрузка изображений
 
-
----
-
-##  Технологии
-
-- FastAPI
-- SQLAlchemy (async)
-- PostgreSQL
-- Docker + Docker Compose
-- Nginx
-- Jinja2
-
----
-
-
 ---
 
 ##  Как запустить
 
-> ⚠️ Требуется установленный Docker и Docker Compose
+Требуется установленный Docker и Docker Compose
 
 ```
-# Запуск приложения
 docker compose up --build
 Дальше необходимо перейти по ссылке http://localhost/
+```
+
+##  Запуск тестов 
+
+```
+PYTHONPATH=$PWD pytest test/
+```
