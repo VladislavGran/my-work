@@ -43,3 +43,5 @@ async def test_delete_tweet(async_client):
     )
     assert response.status_code == 200
     assert response.json() == {"result": True}
+
+

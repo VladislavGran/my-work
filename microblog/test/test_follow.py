@@ -48,3 +48,11 @@ async def test_unfollow_user(async_client):
     )
     assert response.status_code == 200
     assert response.json() == {"result": True}
+
+
+@pytest.mark.asyncio
+async def test_cannot_follow_self(async_client):
+    await async_client.post("/api/users", json={"username": "solo", "api_key": "key"})
+    response = await async_client.post("/api/users/1/follow", headers={"api-key": "key"})
+    assert response.status_code == 400
+    assert response.json()["result"] is False

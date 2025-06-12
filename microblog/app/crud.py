@@ -115,8 +115,9 @@ async def get_all_tweets(db: AsyncSession) -> List[dict]:
         for tweet in tweets
     ]
 
+from sqlalchemy import func
+
 async def get_user_tweets(db: AsyncSession, user_id: int) -> List[dict]:
-    # Получаем твиты пользователя, отсортированные по количеству лайков
     result = await db.execute(
         select(models.Post)
         .where(models.Post.owner_id == user_id)
@@ -125,11 +126,12 @@ async def get_user_tweets(db: AsyncSession, user_id: int) -> List[dict]:
             joinedload(models.Post.liked_by),
             joinedload(models.Post.media)
         )
-        .order_by(models.Post.liked_by.desc())  # Сортировка по количеству лайков
+        .order_by(func.count(models.likes.c.user_id).desc())
+        .join(models.likes, models.Post.id == models.likes.c.post_id, isouter=True)
+        .group_by(models.Post.id)
     )
     tweets = result.unique().scalars().all()
 
-    # Формируем ответ
     return [
         {
             "id": tweet.id,
@@ -140,6 +142,7 @@ async def get_user_tweets(db: AsyncSession, user_id: int) -> List[dict]:
         }
         for tweet in tweets
     ]
+
 
 async def get_user_profile(db: AsyncSession, user_id: int) -> Optional[models.User]:
     result = await db.execute(
