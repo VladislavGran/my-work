@@ -91,26 +91,13 @@ async def unlike_post(db: AsyncSession, user_id: int, post_id: int) -> bool:
         return False
     return True
 
-
-
-async def get_following_feed(db: AsyncSession, user_id: int) -> List[dict]:
-    # Получаем подписки пользователя
-    result = await db.execute(
-        select(models.Follow).where(models.Follow.follower_id == user_id)
-    )
-    follows = result.scalars().all()
-    followed_ids = [f.followed_id for f in follows]
-
-    # Добавляем ID текущего пользователя в список
-    followed_ids.append(user_id)
-
-    # Получаем твиты
+async def get_all_tweets(db: AsyncSession) -> List[dict]:
+    # Получаем все твиты
     result = await db.execute(
         select(models.Post)
-        .where(models.Post.owner_id.in_(followed_ids))
         .options(
             joinedload(models.Post.owner),
-            joinedload(models.Post.liked_by),  # Используем liked_by вместо likes
+            joinedload(models.Post.liked_by),
             joinedload(models.Post.media)
         )
     )
@@ -123,7 +110,33 @@ async def get_following_feed(db: AsyncSession, user_id: int) -> List[dict]:
             "content": tweet.content,
             "attachments": [m.file_path for m in tweet.media] if tweet.media else [],
             "author": {"id": tweet.owner.id, "name": tweet.owner.username},
-            "likes": [{"user_id": user.id, "name": user.username} for user in tweet.liked_by]  # Используем liked_by
+            "likes": [{"user_id": user.id, "name": user.username} for user in tweet.liked_by]
+        }
+        for tweet in tweets
+    ]
+
+async def get_user_tweets(db: AsyncSession, user_id: int) -> List[dict]:
+    # Получаем твиты пользователя, отсортированные по количеству лайков
+    result = await db.execute(
+        select(models.Post)
+        .where(models.Post.owner_id == user_id)
+        .options(
+            joinedload(models.Post.owner),
+            joinedload(models.Post.liked_by),
+            joinedload(models.Post.media)
+        )
+        .order_by(models.Post.liked_by.desc())  # Сортировка по количеству лайков
+    )
+    tweets = result.unique().scalars().all()
+
+    # Формируем ответ
+    return [
+        {
+            "id": tweet.id,
+            "content": tweet.content,
+            "attachments": [m.file_path for m in tweet.media] if tweet.media else [],
+            "author": {"id": tweet.owner.id, "name": tweet.owner.username},
+            "likes": [{"user_id": user.id, "name": user.username} for user in tweet.liked_by]
         }
         for tweet in tweets
     ]
@@ -133,7 +146,7 @@ async def get_user_profile(db: AsyncSession, user_id: int) -> Optional[models.Us
         select(models.User)
         .where(models.User.id == user_id)
         .options(
-            joinedload(models.User.followers).joinedload(models.User.following),  # Загружаем подписчиков и подписки
+            joinedload(models.User.followers).joinedload(models.User.following),
             joinedload(models.User.following).joinedload(models.User.followers)
         )
     )

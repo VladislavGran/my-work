@@ -159,8 +159,18 @@ async def get_feed(
     db: AsyncSession = Depends(get_db),
     user_id: int = Depends(get_current_user_id)
 ) -> dict:
-    """Возвращает ленту твитов от пользователей, на которых подписан текущий пользователь."""
-    tweets = await crud.get_following_feed(db, user_id)
+    """Возвращает ленту всех твитов."""
+    tweets = await crud.get_all_tweets(db)
+    return {"result": True, "tweets": tweets}
+
+@app.get("/api/users/{user_id}/tweets", response_model=schemas.FeedResponse)
+async def get_user_tweets(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user_id: int = Depends(get_current_user_id)
+) -> dict:
+    """Возвращает твиты конкретного пользователя, отсортированные по количеству лайков."""
+    tweets = await crud.get_user_tweets(db, user_id)
     return {"result": True, "tweets": tweets}
 
 @app.post("/api/medias", response_model=schemas.MediaResponse)
@@ -198,6 +208,29 @@ async def get_user_profile(
             "following": [{"id": u.id, "name": u.username} for u in user.following]
         }
     }
+
+
+@app.get("/api/users/{target_id}", response_model=schemas.UserProfileResponse)
+async def get_other_user_profile(
+        target_id: int,
+        db: AsyncSession = Depends(get_db),
+        _: int = Depends(get_current_user_id)  # только для проверки api-key
+) -> dict:
+    """Возвращает профиль другого пользователя по ID."""
+    user = await crud.get_user_profile(db, target_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return {
+        "result": True,
+        "user": {
+            "id": user.id,
+            "name": user.username,
+            "followers": [{"id": u.id, "name": u.username} for u in user.followers],
+            "following": [{"id": u.id, "name": u.username} for u in user.following]
+        }
+    }
+
 
 @app.get("/{full_path:path}")
 async def serve_spa(request: Request, full_path: str) -> HTMLResponse:

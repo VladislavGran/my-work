@@ -1,3 +1,4 @@
+#test/test_users.py
 import pytest
 
 # Тест создания пользователя
