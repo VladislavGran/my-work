@@ -26,8 +26,11 @@ docker compose up --build
 Дальше необходимо перейти по ссылке http://localhost/
 ```
 
+При запуске создаются 2 тестовых пользователя с api-key "test" и "1"
+
+
 ##  Запуск тестов 
 
 ```
-PYTHONPATH=$PWD pytest test/
+pytest
 ```
